@@ -46,6 +46,58 @@ winds.mobi {
 	}
 }
 
+# Development version, deployed from the `development` branches.
+# See https://github.com/winds-mobi/winds-mobi-config/issues/4
+development.winds.mobi {
+	# Keep it out of search engines
+	header X-Robots-Tag "noindex, nofollow"
+
+	# API routes: the development API container
+	handle_path /api/* {
+		encode gzip zstd
+
+		route {
+			handle_path /2/* {
+				reverse_proxy http://localhost:8003
+			}
+			handle_path /2.2/* {
+				redir * /api/2.3{uri} permanent
+			}
+			handle_path /2.3/* {
+				reverse_proxy http://localhost:8003
+			}
+		}
+	}
+
+	# Backend routes: the production admin (same users)
+	handle /user/* {
+		reverse_proxy http://localhost:8006
+	}
+	handle /admin/* {
+		reverse_proxy http://localhost:8006
+	}
+	handle /django-static/* {
+		reverse_proxy http://localhost:8006
+	}
+
+	# Catch-all frontend (SPA) fallback
+	handle {
+		root * /home/winds/winds-mobi-client-web-development
+
+		try_files {path} /index.html
+		header Cache-Control no-cache
+		file_server
+	}
+
+	log {
+		output file /data/var/log/development.winds.mobi.access.log {
+			roll_size 100MiB
+			roll_keep 10
+			roll_keep_for 30d
+		}
+	}
+}
+
 reports.winds.mobi {
 	root * /data/var/www/reports
 	file_server browse
