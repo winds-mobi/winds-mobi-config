@@ -1,0 +1,67 @@
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - /home/winds/winds-mobi-deployments/dev.winds.mobi/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /home/winds/www/dev.winds.mobi:/var/www/winds-mobi-client-web:ro
+      - /opt/winds.mobi/var/www/reports:/var/www/reports:ro
+      - /opt/winds.mobi/var/lib/caddy/data:/data
+      - /opt/winds.mobi/var/lib/caddy/config:/config
+      - /opt/winds.mobi/var/log/caddy:/var/log/
+
+  mongodb:
+    image: mongo:4.4.25
+    restart: unless-stopped
+    volumes:
+      - /opt/winds.mobi/var/lib/mongodb:/data/db
+
+  api:
+    image: ghcr.io/winds-mobi/winds-mobi-api:latest
+    restart: unless-stopped
+    depends_on:
+      - mongodb
+    environment:
+      - PORT=8000
+      - ENVIRONMENT=${ENVIRONMENT:?}
+      - SENTRY_URL=${SENTRY_URL:?}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:?}
+      - MONGODB_URL=${MONGODB_URL:?}
+      - ROOT_PATH=${ROOT_PATH:?}
+
+  providers:
+    image: ghcr.io/winds-mobi/winds-mobi-providers:latest
+    restart: unless-stopped
+    depends_on:
+      - mongodb
+    environment:
+      - ENVIRONMENT=${ENVIRONMENT:?}
+      - SENTRY_URL=${SENTRY_URL:?}
+      - MONGODB_URL=${MONGODB_URL:?}
+      - REDIS_URL=${REDIS_URL:?}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY:?}
+      - ADMIN_DB_URL
+      - BORN_TO_FLY_VENDOR_ID=${BORN_TO_FLY_VENDOR_ID:?}
+      - BORN_TO_FLY_DEVICE_ID=${BORN_TO_FLY_DEVICE_ID:?}
+      - FFVL_API_KEY=${FFVL_API_KEY:?}
+      - IWEATHAR_KEY=${IWEATHAR_KEY:?}
+      - KACHELMANN_API_KEY=${KACHELMANN_API_KEY:?}
+      - ROMMA_KEY=${ROMMA_KEY:?}
+      - WINDLINE_SQL_URL=${WINDLINE_SQL_URL:?}
+      - WINDY_API_KEY=${WINDY_API_KEY:?}
+    env_file:
+      - path: .env.providers
+        required: false
+
+  opentelemetry-collector:
+    image: otel/opentelemetry-collector-contrib:0.120.0
+    volumes:
+      - /home/winds/winds-mobi-deployments/dev.winds.mobi/opentelemetry-collector.yaml:/config.yaml
+    environment:
+      - ENVIRONMENT=${ENVIRONMENT:?}
+      - SENTRY_URL=${SENTRY_URL:?}
+    command: "--config /config.yaml"
