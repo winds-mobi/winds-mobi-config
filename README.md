@@ -1,4 +1,4 @@
-winds-mobi-config
-=================
+winds-mobi-deployments
+======================
 
-Remote and local deployment configuration files.
+Deployments configuration for winds.mobi servers.

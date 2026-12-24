@@ -1,0 +1,44 @@
+dev.winds.mobi {
+	# Keep it out of search engines
+	header X-Robots-Tag "noindex, nofollow"
+
+	# API routes
+	handle_path /api/* {
+		encode gzip zstd
+
+		route {
+			handle_path /2/* {
+				reverse_proxy http://api:8000
+			}
+			handle_path /2.2/* {
+				redir * /api/2.3{uri} permanent
+			}
+			handle_path /2.3/* {
+				reverse_proxy http://api:8000
+			}
+		}
+	}
+
+	# Catch-all frontend (SPA) fallback
+	handle {
+		root * /var/www/winds-mobi-client-web
+
+		# Catch-all frontend (SPA) fallback
+		try_files {path} /index.html
+		header Cache-Control no-cache
+		file_server
+	}
+
+	log {
+		output file /var/log/winds.mobi.access.log {
+			roll_size 700MiB
+			roll_keep 30
+			roll_keep_for 30d
+		}
+	}
+}
+
+reports.dev.winds.mobi {
+	root * /var/www/reports
+	file_server browse
+}
